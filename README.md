@@ -64,6 +64,15 @@ Lexical methods performed best when terms overlapped. LSA recovered slightly mor
 
 A small exploratory evaluation uses paraphrased requirements from three employer postings (Smartsheet, Forward Networks, iCapital), with source URLs and single-reviewer binary relevance labels in [data/real_jobs.json](data/real_jobs.json). The same sample resume and metrics are used; these are not independently annotated full descriptions or hiring outcomes.
 
+| Method | Real-job precision@5 | Recall@5 | nDCG@5 |
+| --- | ---: | ---: | ---: |
+| Original order | 80.0% | 75.4% | 0.885 |
+| TF-IDF / BM25 / lexical fusion | 60.0% | 52.4% | 0.558 |
+| LSA | 60.0% | 51.6% | 0.586 |
+| Offline hybrid | 60.0% | 51.6% | 0.554 |
+
+The original order outperformed the retrieval methods on this small real-job sample. The sample resume is engineering-first and the test set is narrow; stronger relevance judgments and more varied resumes are needed before generalizing.
+
 ## Testing
 
 ```bash
