@@ -11,6 +11,7 @@ from ranking import METHODS, flatten, order, rank_scores, tokenize
 from tailor import latex, reorder
 from internships import live_discover
 from latex_import import import_resume, tailor_template
+from job_descriptions import retrieve
 
 ROOT = Path(__file__).parent
 app = FastAPI(title='Resume Wizard')
@@ -69,7 +70,7 @@ def rank_request(request):
         evidence = [i for i, bullet in enumerate(bullets) if terms <= set(tokenize(bullet))]
         requirements.append({'requirement': requirement, 'evidence': evidence})
     tailored = reorder(request.resume, scores)
-    return {'ranked': rows, 'requirements': requirements, 'tailored': tailored, 'latex': tailor_template(request.template, request.job, request.method, model) if request.template else latex(tailored)}
+    return {'ranked': rows, 'requirements': requirements, 'tailored': tailored, 'latex': tailor_template(request.template, request.job, request.method, model, scores=scores) if request.template else latex(tailored)}
 
 
 @app.get('/')
@@ -117,3 +118,13 @@ def internships(request: DiscoveryRequest):
         raise HTTPException(400, str(exc)) from exc
     except OSError as exc:
         raise HTTPException(503, "Internship feed unavailable; paste a job description instead.") from exc
+
+class DescriptionRequest(BaseModel):
+    url: str = Field(max_length=2000)
+
+@app.post('/api/description')
+def description(request: DescriptionRequest):
+    try:
+        return {"text": retrieve(request.url)}
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        raise HTTPException(422, "Could not retrieve this description. Open the employer link and paste the full posting.") from exc
