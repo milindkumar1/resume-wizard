@@ -1,10 +1,14 @@
 """Local browser interface for Resume Wizard; no resume data is persisted."""
 import json
+import os
+import shutil
+import subprocess
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from ranking import METHODS, flatten, order, rank_scores, tokenize
@@ -128,3 +132,27 @@ def description(request: DescriptionRequest):
         return {"text": retrieve(request.url)}
     except (ValueError, OSError, KeyError, TypeError) as exc:
         raise HTTPException(422, "Could not retrieve this description. Open the employer link and paste the full posting.") from exc
+
+@app.post('/api/pdf')
+def pdf(request: ImportRequest):
+    # Compilation of user-supplied TeX must only occur in an isolated container.
+    if os.environ.get("RESUME_WIZARD_PDF") != "1":
+        raise HTTPException(503, "PDF export requires the local Docker setup; download LaTeX instead.")
+    executable = shutil.which("pdflatex")
+    if not executable:
+        raise HTTPException(503, "pdflatex is not installed.")
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "resume.tex").write_text(request.source, encoding="utf-8")
+            result = subprocess.run([executable, "-no-shell-escape", "-interaction=nonstopmode",
+                                     "-halt-on-error", "resume.tex"], cwd=directory,
+                                    env={**os.environ, "openin_any": "p", "openout_any": "p"},
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+            output = path / "resume.pdf"
+            if result.returncode or not output.exists() or output.stat().st_size > 10_000_000:
+                raise HTTPException(422, "Template did not compile. Download LaTeX and compile it locally.")
+            return Response(output.read_bytes(), media_type="application/pdf",
+                            headers={"Content-Disposition": "attachment; filename=tailored.pdf"})
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(422, "PDF compilation timed out.") from exc
