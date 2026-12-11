@@ -4,6 +4,8 @@ from collections import Counter
 from math import log
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.decomposition import TruncatedSVD
+from sklearn.preprocessing import normalize
 
 
 def tokenize(text):
@@ -37,6 +39,24 @@ def bm25(bullets, query, k1=1.5, b=0.75):
     return scores
 
 
+def lsa(bullets, query, dimensions=8):
+    """Project resume TF-IDF vectors into a low-rank latent semantic space."""
+    if not bullets or not tokenize(query):
+        return np.zeros(len(bullets))
+    vectorizer = TfidfVectorizer(tokenizer=tokenize, token_pattern=None)
+    try:
+        matrix = vectorizer.fit_transform(bullets)
+    except ValueError:
+        return np.zeros(len(bullets))
+    n = min(dimensions, matrix.shape[0] - 1, matrix.shape[1] - 1)
+    if n < 1:
+        return tfidf(bullets, query)
+    projection = TruncatedSVD(n_components=n, random_state=0)
+    documents = normalize(projection.fit_transform(matrix))
+    embedded_query = normalize(projection.transform(vectorizer.transform([query])))
+    return (documents @ embedded_query.T).ravel()
+
+
 def semantic(bullets, query, model=None):
     if not bullets or not query.strip():
         return np.zeros(len(bullets))
@@ -66,3 +86,21 @@ def fuse(*scores, k=60):
 
 def flatten(resume):
     return [bullet for bullets in resume['sections'].values() for bullet in bullets]
+
+
+METHODS = ('tfidf', 'bm25', 'lsa', 'lexical', 'offline-hybrid', 'semantic', 'hybrid')
+
+
+def rank_scores(bullets, query, method='lexical', model=None):
+    if method == 'lexical':
+        return fuse(tfidf(bullets, query), bm25(bullets, query))
+    if method == 'offline-hybrid':
+        return fuse(tfidf(bullets, query), bm25(bullets, query), lsa(bullets, query))
+    if method == 'hybrid':
+        return fuse(tfidf(bullets, query), bm25(bullets, query), semantic(bullets, query, model))
+    if method == 'semantic':
+        return semantic(bullets, query, model)
+    methods = {'tfidf': tfidf, 'bm25': bm25, 'lsa': lsa}
+    if method not in methods:
+        raise ValueError('Unknown retrieval method')
+    return methods[method](bullets, query)
