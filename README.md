@@ -1,85 +1,58 @@
 # Resume Wizard
 
-A resume tailoring tool that uses information retrieval to find experience relevant to a job description. Built for CS 410 at UIUC by Milind Kumar.
+Resume Wizard ranks existing resume bullets against a job description using information retrieval. It reorders relevant experience without rewriting or inventing any bullets.
 
-[Presentation](https://docs.google.com/presentation/d/1Gfdy9vzvZH3JmP02NqWdd1VK2YwMMjMXN5dAnHYxhuE/edit)
+**CS 410 · University of Illinois Urbana-Champaign · Milind Kumar**
 
-## Getting started
+[Final presentation](https://docs.google.com/presentation/d/1Gfdy9vzvZH3JmP02NqWdd1VK2YwMMjMXN5dAnHYxhuE/edit)
 
-Requires Python 3.11 or newer.
+## Try it
+
+Requires Python 3.11+.
 
 ```bash
 git clone https://github.com/milindkumar1/resume-wizard.git
 cd resume-wizard
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 python -m uvicorn webapp:app
 ```
 
-On Windows, activate with `.venv\Scripts\activate`.
+Open **http://localhost:8000**. You can start with the sample resume or import a LaTeX resume that uses `\resumeItem{...}`. Choose a job description, select a ranking method, inspect the results, and download the reordered resume as LaTeX or JSON.
 
-Open [localhost:8000](http://127.0.0.1:8000). Import a LaTeX resume using the common `\\resumeItem{...}` convention, or edit the sample JSON. Find Summer 2027 internships from [Simplify](https://github.com/SimplifyJobs/Summer2027-Internships), filter by degree or keyword, and load the employer description when supported (Greenhouse and Lever). For other employers, paste the description manually.
+The internship search tab also pulls Summer 2027 listings from [Simplify](https://github.com/SimplifyJobs/Summer2027-Internships). When available, Resume Wizard loads the full job description from Greenhouse or Lever. Otherwise, paste the posting yourself. Search relevance does not establish eligibility; check the employer's requirements before applying.
 
-Select a retrieval method to rank bullets, inspect matching terms, and reorder the resume without inventing experience. Export LaTeX or JSON. Listing scores reflect title-term overlap, not eligibility or hiring probability; confirm graduation requirements and availability on the employer site.
-
-### PDF export
-
-For a trusted local resume template, run the Docker version with an isolated filesystem and resource limits:
+**PDF export:** Run the app in its local Docker container to enable LaTeX-to-PDF compilation:
 
 ```bash
 docker build -t resume-wizard .
 docker run --rm --read-only --tmpfs /tmp:rw,size=128m --memory=1g --cpus=2 --pids-limit=128 -p 127.0.0.1:8000:8000 resume-wizard
 ```
 
-This enables PDF compilation without shell escape. Use only trusted, self-contained LaTeX templates; do not expose the compiler as a public service. Unsupported packages or external assets may require compiling the downloaded LaTeX separately.
+Use trusted local LaTeX templates only.
 
-## Retrieval methods
+## How it works
 
-- **TF-IDF:** cosine similarity between weighted term vectors.
-- **BM25:** term-frequency saturation and document-length normalization.
-- **LSA:** similarity in a reduced-dimensional TF-IDF space.
-- **Rank fusion:** combines lexical and latent semantic rankings.
-
-All four work locally. Optional MiniLM retrieval requires `requirements-semantic.txt` and a model download. Resume Wizard reorders existing bullets within their sections rather than generating new experience.
+Each resume bullet is treated as a document and a job description as the query. TF-IDF, BM25, and latent semantic analysis (LSA) rank the bullets; reciprocal-rank fusion combines rankings. Optional MiniLM embeddings are available through `requirements-semantic.txt`. The output changes bullet order within resume sections, not their wording.
 
 ## Evaluation
 
-I compared the methods using a sample resume with 12 bullets and five synthetic job descriptions, then repeated the experiment with paraphrased descriptions. Relevant bullets were labeled manually.
+Recall@5 measures how many manually labeled relevant bullets appear in the top five. The controlled dataset uses 12 bullets and five synthetic jobs, plus five paraphrased versions.
 
-| Method | Original recall@5 | Paraphrased recall@5 |
+| Method | Original jobs | Paraphrased jobs |
 | --- | ---: | ---: |
 | Original order | 53.3% | 53.3% |
-| TF-IDF | 100% | 63.3% |
-| BM25 | 100% | 63.3% |
-| Lexical fusion | 100% | 63.3% |
-| LSA | 95% | 66.7% |
-| Offline hybrid | 95% | 66.7% |
+| TF-IDF / BM25 / lexical fusion | **100%** | 63.3% |
+| LSA / offline hybrid | 95% | **66.7%** |
 
-Lexical methods performed best when terms overlapped. LSA recovered slightly more relevant bullets on paraphrased postings. The small synthetic dataset limits how broadly these results apply.
+On a separate exploratory set of three employer-derived queries (Smartsheet, Forward Networks, and iCapital), the original order performed better: **75.4% Recall@5**, versus **52.4%** for TF-IDF, BM25, and lexical fusion. The small dataset uses one resume and one reviewer, so it is not evidence of better hiring outcomes. See [real-job inputs](data/real_jobs.json) and [controlled results](results/evaluation.csv).
 
-[Full results](results/evaluation.csv) · [Paraphrased results](results/paraphrased.csv)
-
-### Real postings
-
-A small exploratory evaluation uses paraphrased requirements from three employer postings (Smartsheet, Forward Networks, iCapital), with source URLs and single-reviewer binary relevance labels in [data/real_jobs.json](data/real_jobs.json). The same sample resume and metrics are used; these are not independently annotated full descriptions or hiring outcomes.
-
-| Method | Real-job precision@5 | Recall@5 | nDCG@5 |
-| --- | ---: | ---: | ---: |
-| Original order | 80.0% | 75.4% | 0.885 |
-| TF-IDF / BM25 / lexical fusion | 60.0% | 52.4% | 0.558 |
-| LSA | 60.0% | 51.6% | 0.586 |
-| Offline hybrid | 60.0% | 51.6% | 0.554 |
-
-The original order outperformed the retrieval methods on this small real-job sample. The sample resume is engineering-first and the test set is narrow; stronger relevance judgments and more varied resumes are needed before generalizing.
-
-## Testing
+## Tests
 
 ```bash
 python -m pytest -q
 python evaluate.py
-python evaluate.py --jobs data/paraphrased_jobs.json --output results/paraphrased.csv
-python evaluate.py --jobs data/real_jobs.json --output results/real_jobs.csv
 ```
 
-The tests cover retrieval, ranking, resume export, input validation and preservation of original bullets. The optional pretrained MiniLM model is not included in the reported evaluation.
+The tests cover ranking, input validation, and preservation of resume content.
