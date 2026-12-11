@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 
 from ranking import METHODS, flatten, order, rank_scores, tokenize
 from tailor import latex, reorder
+from internships import live_discover
+from latex_import import import_resume, tailor_template
 
 ROOT = Path(__file__).parent
 app = FastAPI(title='Resume Wizard')
@@ -18,6 +20,7 @@ class Request(BaseModel):
     resume: dict
     job: str = Field(min_length=1, max_length=25000)
     method: str = 'lexical'
+    template: str | None = Field(default=None, max_length=100000)
     requirements: list[str] = Field(default_factory=list, max_length=50)
 
 
@@ -44,6 +47,8 @@ def validate_resume(resume):
 
 def rank_request(request):
     validate_resume(request.resume)
+    if request.template and import_resume(request.template) != request.resume:
+        raise ValueError('Imported resume changed; reimport the template or use JSON export')
     if not tokenize(request.job):
         raise ValueError('Job description must contain searchable text')
     if request.method not in METHODS:
@@ -64,7 +69,7 @@ def rank_request(request):
         evidence = [i for i, bullet in enumerate(bullets) if terms <= set(tokenize(bullet))]
         requirements.append({'requirement': requirement, 'evidence': evidence})
     tailored = reorder(request.resume, scores)
-    return {'ranked': rows, 'requirements': requirements, 'tailored': tailored, 'latex': latex(tailored)}
+    return {'ranked': rows, 'requirements': requirements, 'tailored': tailored, 'latex': tailor_template(request.template, request.job, request.method, model) if request.template else latex(tailored)}
 
 
 @app.get('/')
@@ -86,3 +91,29 @@ def rank(request: Request):
         raise HTTPException(400, str(exc)) from exc
     except (ImportError, OSError, RuntimeError) as exc:
         raise HTTPException(503, 'Retrieval unavailable. Semantic methods require the optional model and dependencies.') from exc
+
+class ImportRequest(BaseModel):
+    source: str = Field(min_length=1, max_length=100000)
+
+class DiscoveryRequest(BaseModel):
+    resume: dict
+    keyword: str = Field(default="", max_length=150)
+
+@app.post('/api/import')
+def import_tex(request: ImportRequest):
+    try:
+        resume = import_resume(request.source)
+        validate_resume(resume)
+        return resume
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+@app.post('/api/internships')
+def internships(request: DiscoveryRequest):
+    try:
+        validate_resume(request.resume)
+        return {"jobs": live_discover(" ".join(flatten(request.resume)), request.keyword)[:100]}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(503, "Internship feed unavailable; paste a job description instead.") from exc
