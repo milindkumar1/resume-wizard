@@ -50,11 +50,13 @@ def import_resume(source):
         f"Experience group {i+1}": [plain(item[2]) for item in group]
         for i, group in enumerate(groups(source))}}
 
-def tailor_template(source, job, method="lexical", model=None):
+def tailor_template(source, job, method="lexical", model=None, scores=None):
     replacements = []
+    offset = 0
     for group in groups(source):
-        scores = rank_scores([plain(item[2]) for item in group], job, method, model)
-        ranked = [group[i] for i in order(scores)]
+        group_scores = scores[offset:offset+len(group)] if scores is not None else rank_scores([plain(item[2]) for item in group], job, method, model)
+        offset += len(group)
+        ranked = [group[i] for i in order(group_scores)]
         for target, item in zip(group, ranked):
             replacements.append((target[0], target[1], source[item[0]:item[1]]))
     for start, end, value in reversed(replacements):
