@@ -6,7 +6,6 @@ Resume Wizard ranks existing resume bullets against a job description using info
 
 **CS 410 · University of Illinois Urbana-Champaign · Milind Kumar**
 
-[Final presentation](https://docs.google.com/presentation/d/1Gfdy9vzvZH3JmP02NqWdd1VK2YwMMjMXN5dAnHYxhuE/edit)
 
 ## Try it
 
