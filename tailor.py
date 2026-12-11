@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from ranking import bm25, tfidf, semantic, fuse, order, flatten, tokenize
+from ranking import METHODS, rank_scores, order, flatten, tokenize
 
 
 def reorder(resume, scores):
@@ -38,7 +38,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('resume', type=Path)
     p.add_argument('job', type=Path)
-    p.add_argument('--method', choices=['tfidf','bm25','semantic','hybrid','lexical'], default='lexical')
+    p.add_argument('--method', choices=METHODS, default='lexical')
     p.add_argument('--output', type=Path, default=Path('output/resume.tex'))
     p.add_argument('--requirement', action='append', default=[])
     args = p.parse_args()
@@ -47,13 +47,7 @@ def main():
     bullets = flatten(resume)
     if not bullets or not query.strip():
         p.error('Resume and job must contain text')
-    methods = {'tfidf':tfidf,'bm25':bm25,'semantic':semantic}
-    if args.method == 'lexical':
-        scores = fuse(tfidf(bullets,query),bm25(bullets,query))
-    elif args.method == 'hybrid':
-        scores = fuse(tfidf(bullets,query),bm25(bullets,query),semantic(bullets,query))
-    else:
-        scores = methods[args.method](bullets,query)
+    scores = rank_scores(bullets, query, args.method)
     for i in order(scores)[:5]:
         print(f'{scores[i]:.4f}  {bullets[i]}')
     for requirement, status in gaps(bullets,args.requirement).items():
