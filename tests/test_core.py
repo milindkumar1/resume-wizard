@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from collections import Counter
-from ranking import tfidf,bm25,semantic,fuse,order,flatten
+from ranking import tfidf,bm25,lsa,semantic,fuse,order,flatten,rank_scores
 from tailor import reorder,latex,gaps
 from evaluate import metrics
 
@@ -41,3 +41,20 @@ def test_gaps():
 def test_metrics():
     assert metrics([1,2,3,4,5],{1,2}) == (.4,1,1)
     assert metrics([1,2,3,4,5],set()) == (0,0,0)
+
+
+def test_lsa():
+    docs = ['Python API service', 'Python database', 'event planning budget']
+    scores = lsa(docs, 'Python API')
+    assert np.isfinite(scores).all()
+    assert order(scores)[0] in [0, 1]
+    assert list(lsa(docs, 'unseen')) == [0, 0, 0]
+    assert len(lsa([], 'query')) == 0
+    assert np.isfinite(lsa(['Python'], 'Python')).all()
+    assert np.allclose(lsa(docs, 'Python API'), scores)
+
+
+def test_dispatch():
+    docs = ['Python API', 'event planning']
+    assert len(rank_scores(docs, 'Python', 'offline-hybrid')) == 2
+    with pytest.raises(ValueError): rank_scores(docs, 'Python', 'unknown')
