@@ -1,39 +1,64 @@
 # Resume Wizard
 
-CS 410 | Milind Kumar | Resume Tailoring Using Information Retrieval and Semantic Matching
+CS 410 — Milind Kumar (milindk2)
 
-Rank resume bullets against a job description, inspect the five best matches, and generate a LaTeX resume that moves stronger matches up within each section. Original text is preserved; no experience is generated or rewritten.
+A local resume tailoring tool that treats each resume bullet as a document and the job description as a query. It ranks experience, checks exact-term qualification evidence, and generates LaTeX without changing the original bullet wording or section membership.
 
-## Run
+## Try the project
 
-Python 3.11 is recommended.
+Use Python 3.11–3.13 (verified locally on 3.13).
 
-```sh
+```bash
+git clone https://github.com/milindkumar1/resume-wizard.git
+cd resume-wizard
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt pytest
+python -m pip install -r requirements-dev.txt
 python -m pytest -q
-python tailor.py data/resume.json data/backend.txt --method bm25 --requirement PostgreSQL --requirement 'concurrent programming'
-python evaluate.py
+python -m uvicorn webapp:app
 ```
 
-Output is `output/resume.tex`. Compile using `pdflatex -output-directory=output output/resume.tex` if TeX is installed. Input JSON uses a name and a sections object mapping section titles to arrays of bullet strings; the job is plain text. See data/resume.json. Use fictional or anonymized data in shared repositories.
+Open http://127.0.0.1:8000. Windows: activate with `.venv\Scripts\activate`. Select a sample job or paste your own, edit the structured resume and qualification list, choose a method, and run retrieval. Inspect the top five matches and download the reordered resume as LaTeX or JSON. Inputs are not saved by the app. Run the server only locally if using private resumes.
 
-Methods: tfidf, bm25, lexical (reciprocal rank fusion of both), semantic, and hybrid (fusion including semantic). For the last two, install requirements-semantic.txt; first invocation downloads sentence-transformers/all-MiniLM-L6-v2. Run `python evaluate.py --semantic` to include these methods.
+### Command line
+
+```bash
+python tailor.py data/resume.json data/backend.txt --method bm25 --requirement PostgreSQL --requirement 'concurrent programming'
+pdflatex -output-directory=output output/resume.tex
+```
+
+LaTeX compilation requires a separate TeX installation. Input format: JSON with a name and a sections object mapping section names to arrays of strings. See [sample resume](data/resume.json).
+
+Methods: TF-IDF cosine similarity, BM25, lexical reciprocal rank fusion, LSA (TF-IDF plus truncated SVD), and offline hybrid fusion. MiniLM and its hybrid are optional: install requirements-semantic.txt and allow the model to download. MiniLM inference was not verified in the offline environment.
 
 ## Evaluation
 
-Five synthetic job descriptions, twelve fictional resume bullets, and constructed binary relevance judgments. Metrics compare global retrieval rankings, not the final section-constrained layout.
+```bash
+python evaluate.py
+python evaluate.py --jobs data/paraphrased_jobs.json --output results/paraphrased.csv
+```
 
-| Method | P@5 | R@5 | nDCG@5 |
-|---|---:|---:|---:|
-| Original | .360 | .533 | .477 |
-| TF-IDF | .560 | .950 | .960 |
-| BM25 | .560 | .950 | .961 |
-| Lexical fusion | .560 | .950 | .960 |
+12 fictional bullets; five original and five paraphrased synthetic postings with author-created relevance judgments. The backend paraphrase omits the deployment requirement and has a correspondingly narrower relevance set. All metrics are macro-averaged across postings. Metrics measure the global ranking rather than the section-constrained final layout.
 
-BM25 retrieved the API/PostgreSQL bullet for the backend posting but missed the container deployment bullet (index 2). The worker pipeline ranked below a mentoring bullet because the posting says concurrent programming rather than workers and queues. For the frontend posting BM25 placed all three labeled relevant bullets first.
+| Method | Original P@5 | Original R@5 | Original nDCG@5 | Paraphrased P@5 | Paraphrased R@5 | Paraphrased nDCG@5 |
+|---|---:|---:|---:|---:|---:|---:|
+| Original order | .360 | .533 | .477 | .320 | .533 | .470 |
+| TF-IDF | .600 | 1.000 | .991 | .360 | .633 | .627 |
+| BM25 | .600 | 1.000 | .991 | .360 | .633 | .627 |
+| Lexical fusion | .600 | 1.000 | .991 | .360 | .633 | .627 |
+| LSA | .560 | .950 | .874 | .360 | .667 | .652 |
+| Offline hybrid | .560 | .950 | .950 | .360 | .667 | .652 |
 
-The semantic encoder interface is tested using deterministic vectors, but pretrained model inference was not run in the offline build environment. No semantic performance is claimed. The relevance labels and documents were constructed together, so results may overestimate real-world performance. Exact-term coverage is a diagnostic, not proof of qualifications; requirements are supplied using --requirement. No automatic rewriting or arbitrary LaTeX import is implemented. Global top-five scores need not match the first five bullets in the generated document.
+See [original results](results/evaluation.csv) and [paraphrased results](results/paraphrased.csv). Lexical methods perform best on direct wording. LSA improves mean recall on paraphrases modestly, but misses all labeled bullets for the paraphrased ML posting. Ranking methods cannot recover arbitrary synonyms from this small corpus. Also, a zero-score tie is resolved by original order; a top-five hit does not always mean there was positive matching evidence.
 
-See results/evaluation.csv for per-job scores and presentation.md for the presentation outline. Seven tests passed locally and the generated sample compiled to a one-page PDF. The test environment used NumPy 2.3.5 and scikit-learn 1.8.0; the pinned installation was not independently tested.
+Manual review: the original backend posting retrieves the API/PostgreSQL bullet first; an unrelated mentoring bullet ranks above the worker pipeline because of shared wording. The UI flags concurrent programming for manual review rather than asserting the skill is absent.
+
+## Verification and limitations
+
+18 automated tests passed locally, covering ranking, offline embeddings, fusion, LaTeX escaping, factual preservation, API validation and qualification evidence. The sample compiled to a one-page PDF. Browser screenshots were captured using the real UI and FastAPI TestClient responses; network navigation was unavailable in the sandbox. Pinned package versions match the tested environment; a fresh network installation has not been verified. The semantic model interface is tested with deterministic vectors, not real pretrained inference.
+
+The evidence check requires terms in one bullet; it is not a hiring or ATS score. Resume text is retained rather than rewritten. The data is synthetic and jointly constructed with the labels; results do not establish generalization to real job postings.
+
+## Presentation
+
+[Google Slides — Resume Wizard](https://docs.google.com/presentation/d/1Gfdy9vzvZH3JmP02NqWdd1VK2YwMMjMXN5dAnHYxhuE/edit)
