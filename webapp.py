@@ -103,6 +103,7 @@ class ImportRequest(BaseModel):
 class DiscoveryRequest(BaseModel):
     resume: dict
     keyword: str = Field(default="", max_length=150)
+    degree: str | None = None
 
 @app.post('/api/import')
 def import_tex(request: ImportRequest):
@@ -117,7 +118,8 @@ def import_tex(request: ImportRequest):
 def internships(request: DiscoveryRequest):
     try:
         validate_resume(request.resume)
-        return {"jobs": live_discover(" ".join(flatten(request.resume)), request.keyword)[:100]}
+        jobs = live_discover(" ".join(flatten(request.resume)), request.keyword, request.degree)
+        return {"jobs": jobs[:100], "total": len(jobs)}
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except OSError as exc:
