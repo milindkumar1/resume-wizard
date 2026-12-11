@@ -19,7 +19,20 @@ python -m uvicorn webapp:app
 
 On Windows, activate with `.venv\Scripts\activate`.
 
-Open [localhost:8000](http://127.0.0.1:8000). Choose a sample job or enter your own job description, edit the resume, and select a retrieval method. The app displays ranked bullets, highlights matching terms, checks qualifications, and exports a tailored resume as LaTeX or JSON.
+Open [localhost:8000](http://127.0.0.1:8000). Import a LaTeX resume using the common `\\resumeItem{...}` convention, or edit the sample JSON. Find Summer 2027 internships from [Simplify](https://github.com/SimplifyJobs/Summer2027-Internships), filter by degree or keyword, and load the employer description when supported (Greenhouse and Lever). For other employers, paste the description manually.
+
+Select a retrieval method to rank bullets, inspect matching terms, and reorder the resume without inventing experience. Export LaTeX or JSON. Listing scores reflect title-term overlap, not eligibility or hiring probability; confirm graduation requirements and availability on the employer site.
+
+### PDF export
+
+For a trusted local resume template, run the Docker version with an isolated filesystem and resource limits:
+
+```bash
+docker build -t resume-wizard .
+docker run --rm --read-only --tmpfs /tmp:rw,size=128m --memory=1g --cpus=2 --pids-limit=128 -p 127.0.0.1:8000:8000 resume-wizard
+```
+
+This enables PDF compilation without shell escape. Use only trusted, self-contained LaTeX templates; do not expose the compiler as a public service. Unsupported packages or external assets may require compiling the downloaded LaTeX separately.
 
 ## Retrieval methods
 
@@ -47,12 +60,17 @@ Lexical methods performed best when terms overlapped. LSA recovered slightly mor
 
 [Full results](results/evaluation.csv) · [Paraphrased results](results/paraphrased.csv)
 
+### Real postings
+
+A small exploratory evaluation uses paraphrased requirements from three employer postings (Smartsheet, Forward Networks, iCapital), with source URLs and single-reviewer binary relevance labels in [data/real_jobs.json](data/real_jobs.json). The same sample resume and metrics are used; these are not independently annotated full descriptions or hiring outcomes.
+
 ## Testing
 
 ```bash
 python -m pytest -q
 python evaluate.py
 python evaluate.py --jobs data/paraphrased_jobs.json --output results/paraphrased.csv
+python evaluate.py --jobs data/real_jobs.json --output results/real_jobs.csv
 ```
 
 The tests cover retrieval, ranking, resume export, input validation and preservation of original bullets. The optional pretrained MiniLM model is not included in the reported evaluation.
