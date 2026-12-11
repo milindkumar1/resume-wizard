@@ -1,0 +1,46 @@
+[
+  {
+    "id": "backend-paraphrase",
+    "text": "Build web services backed by relational storage, run tasks simultaneously, improve reliability after transient failures, and track tail response times.",
+    "relevant": [
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "id": "ml-paraphrase",
+    "text": "Develop a model that recognizes pictures, validate its predictions quantitatively, and investigate representation learning for similar text.",
+    "relevant": [
+      5,
+      7,
+      8
+    ]
+  },
+  {
+    "id": "search-paraphrase",
+    "text": "Find the best passages for user queries, evaluate ordering against human annotations, and index documents by closeness of their representations.",
+    "relevant": [
+      6,
+      8
+    ]
+  },
+  {
+    "id": "frontend-paraphrase",
+    "text": "Create interactive views for service health, connect to web endpoints, and communicate design decisions to other teams.",
+    "relevant": [
+      1,
+      4,
+      10
+    ]
+  },
+  {
+    "id": "infra-paraphrase",
+    "text": "Orchestrate packaged applications, automate integration checks, manage worker pools, and make services resilient to intermittent failures.",
+    "relevant": [
+      0,
+      2,
+      3
+    ]
+  }
+]
