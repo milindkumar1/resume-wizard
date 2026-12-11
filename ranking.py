@@ -8,8 +8,13 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import normalize
 
 
+# Remove grammatical function words, while retaining technical tokens such as C, R and Go.
+STOP_WORDS = frozenset('a an the and or of to for in on at by with from as is are was were be been being that this these those it its their our your we you they can will would should must have has had'.split())
+
+
 def tokenize(text):
-    return re.findall(r"[a-z0-9]+(?:[+#]+)?", text.lower())
+    return [term for term in re.findall(r"[a-z0-9]+(?:[+#]+)?", text.lower())
+            if term not in STOP_WORDS]
 
 
 def tfidf(bullets, query):
