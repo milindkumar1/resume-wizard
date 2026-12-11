@@ -41,3 +41,20 @@ def test_template_preservation():
 def test_invalid_template():
     with pytest.raises(ValueError):
         import_resume(r"\resumeItem{Broken")
+
+def test_degree_filter():
+    rows = [listing(degrees=["PhD"]), listing(degrees=["Bachelor's"], url="https://example.com/undergrad")]
+    assert len(discover(rows, "Python", degree="Bachelor's")) == 1
+
+def test_supported_description_endpoints():
+    from job_descriptions import endpoint
+    assert endpoint("https://job-boards.greenhouse.io/planetlabs/jobs/8448489") == (
+        "https://boards-api.greenhouse.io/v1/boards/planetlabs/jobs/8448489", "greenhouse")
+    with pytest.raises(ValueError):
+        endpoint("https://localhost/internal")
+    with pytest.raises(ValueError):
+        endpoint("https://job-boards.greenhouse.io.evil.example/planetlabs/jobs/8448489")
+
+def test_description_html():
+    from job_descriptions import strip_html
+    assert strip_html("<p>Python &amp; SQL</p>").strip() == "Python & SQL"
