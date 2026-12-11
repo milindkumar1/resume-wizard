@@ -1,0 +1,40 @@
+[
+  {
+    "id": "smartsheet-resource",
+    "source": "https://job-boards.greenhouse.io/smartsheetjobads/jobs/8473930",
+    "text": "Software engineering internship building resource management SaaS features. Implement and test maintainable software, investigate defects and improve performance and reliability. Work with product and design teams and present results. Programming in Java, TypeScript, JavaScript, Python or C#, data structures, algorithms and web development.",
+    "relevant": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      10
+    ]
+  },
+  {
+    "id": "forward-java",
+    "source": "https://job-boards.greenhouse.io/forwardnetworks/jobs/8228746003",
+    "text": "Java backend engineering intern for network management software. Develop server features and REST interfaces, design relational databases, write unit and integration tests, debug problems, document APIs and collaborate on design. Java, C++ or Python, SQL, object-oriented programming and client-server architecture.",
+    "relevant": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "icapital-ai",
+    "source": "https://job-boards.greenhouse.io/icapitalnetwork/jobs/8958792002",
+    "text": "AI engineering internship in financial technology. Build and deploy AI applications to cloud infrastructure, process data, develop prompts and context for language models, fine-tune when appropriate, evaluate and monitor production systems. Python, machine learning, generative AI, software design and collaboration.",
+    "relevant": [
+      0,
+      2,
+      3,
+      5,
+      6,
+      7,
+      8
+    ]
+  }
+]
